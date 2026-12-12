@@ -186,6 +186,22 @@
     </div>
   </div>
 
+  <!-- Custom Dialog Modal (replaces native alert/confirm/prompt) -->
+  <div id="ui-dialog-modal" class="modal-backdrop hidden">
+    <div class="ui-dialog" role="dialog" aria-modal="true">
+      <div id="ui-dialog-title" class="ui-dialog-title"></div>
+      <div id="ui-dialog-message" class="ui-dialog-message"></div>
+      <input id="ui-dialog-input" class="ui-dialog-input hidden" type="text" autocomplete="off" />
+      <div class="ui-dialog-actions">
+        <button id="ui-dialog-cancel" class="btn-secondary-sm">取消</button>
+        <button id="ui-dialog-confirm" class="btn-primary-sm">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toast-container" class="toast-container"></div>
+
   <!-- Vendor Scripts (100% Offline; mermaid.min.js is lazy-loaded on demand) -->
   <script src="/static/vendor/marked.umd.js"></script>
   <script src="/static/vendor/hljs/highlight.min.js"></script>

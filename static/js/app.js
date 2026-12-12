@@ -61,7 +61,85 @@
     graphCanvas: document.getElementById("graph-canvas"),
     graphTooltip: document.getElementById("graph-tooltip"),
     graphStats: document.getElementById("graph-stats"),
+    uiDialogModal: document.getElementById("ui-dialog-modal"),
+    uiDialogTitle: document.getElementById("ui-dialog-title"),
+    uiDialogMessage: document.getElementById("ui-dialog-message"),
+    uiDialogInput: document.getElementById("ui-dialog-input"),
+    uiDialogCancel: document.getElementById("ui-dialog-cancel"),
+    uiDialogConfirm: document.getElementById("ui-dialog-confirm"),
+    toastContainer: document.getElementById("toast-container"),
   };
+
+  function showToast(message, type = "info") {
+    const div = document.createElement("div");
+    div.className = `toast ${type}`;
+    div.textContent = message;
+    els.toastContainer.appendChild(div);
+    setTimeout(() => div.remove(), 3200);
+  }
+
+  function showDialog({
+    title = "提示",
+    message = "",
+    hasInput = false,
+    defaultValue = "",
+    placeholder = "",
+    confirmText = "确定",
+    danger = false,
+  }) {
+    return new Promise((resolve) => {
+      els.uiDialogTitle.textContent = title;
+      els.uiDialogMessage.textContent = message;
+      els.uiDialogMessage.classList.toggle("hidden", !message);
+
+      els.uiDialogInput.classList.toggle("hidden", !hasInput);
+      els.uiDialogInput.value = defaultValue;
+      els.uiDialogInput.placeholder = placeholder;
+
+      els.uiDialogConfirm.textContent = confirmText;
+      els.uiDialogConfirm.className = danger ? "btn-danger-sm" : "btn-primary-sm";
+      els.uiDialogModal.classList.remove("hidden");
+
+      const cleanup = (result) => {
+        els.uiDialogModal.classList.add("hidden");
+        els.uiDialogConfirm.onclick = null;
+        els.uiDialogCancel.onclick = null;
+        els.uiDialogModal.onclick = null;
+        els.uiDialogInput.onkeydown = null;
+        document.removeEventListener("keydown", onEsc);
+        resolve(result);
+      };
+
+      const onConfirm = () => cleanup(hasInput ? els.uiDialogInput.value : true);
+      const onCancel = () => cleanup(hasInput ? null : false);
+      const onEsc = (e) => {
+        if (e.key === "Escape") {
+          e.stopPropagation();
+          onCancel();
+        }
+      };
+
+      els.uiDialogConfirm.onclick = onConfirm;
+      els.uiDialogCancel.onclick = onCancel;
+      els.uiDialogModal.onclick = (e) => {
+        if (e.target === els.uiDialogModal) onCancel();
+      };
+      els.uiDialogInput.onkeydown = (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          onConfirm();
+        }
+      };
+      document.addEventListener("keydown", onEsc);
+
+      if (hasInput) {
+        els.uiDialogInput.focus();
+        els.uiDialogInput.select();
+      } else {
+        els.uiDialogConfirm.focus();
+      }
+    });
+  }
 
   async function api(url, options = {}) {
     const resp = await fetch(url, {
@@ -219,7 +297,7 @@
       body: JSON.stringify(folderPath ? { path: folderPath } : {}),
     });
     if (res.cancelled || res.error) {
-      if (res.error) alert(res.error);
+      if (res.error) showToast(res.error, "error");
       return;
     }
     state.currentPath = null;
@@ -325,7 +403,7 @@
     }
     const data = await api(`/api/file?path=${encodeURIComponent(relPath)}`);
     if (data.error) {
-      alert(data.error);
+      showToast(data.error, "error");
       return;
     }
     state.currentPath = data.path;
@@ -498,14 +576,20 @@
   }
 
   async function createNewNote() {
-    const name = prompt("输入新笔记文件名（可含子目录，例如 随笔/想法.md）：");
+    const name = await showDialog({
+      title: "新建笔记",
+      message: "输入新笔记文件名（可含子目录，例如 随笔/想法.md）：",
+      hasInput: true,
+      placeholder: "例如：随笔/想法.md",
+      confirmText: "创建",
+    });
     if (!name || !name.trim()) return;
     const res = await api("/api/file/create", {
       method: "POST",
       body: JSON.stringify({ path: name.trim() }),
     });
     if (res.error) {
-      alert(res.error);
+      showToast(res.error, "error");
       return;
     }
     await loadVaultState(false);
@@ -514,14 +598,19 @@
   }
 
   async function renameFilePrompt(oldPath) {
-    const newPath = prompt("重命名 / 移动文档：", oldPath);
+    const newPath = await showDialog({
+      title: "重命名 / 移动文档",
+      hasInput: true,
+      defaultValue: oldPath,
+      confirmText: "保存",
+    });
     if (!newPath || newPath.trim() === oldPath) return;
     const res = await api("/api/file/rename", {
       method: "POST",
       body: JSON.stringify({ old_path: oldPath, new_path: newPath.trim() }),
     });
     if (res.error) {
-      alert(res.error);
+      showToast(res.error, "error");
       return;
     }
     if (state.currentPath === oldPath) {
@@ -532,13 +621,19 @@
   }
 
   async function deleteFileConfirm(relPath) {
-    if (!confirm(`确定删除文档 "${relPath}" 吗？此操作不可撤销。`)) return;
+    const ok = await showDialog({
+      title: "删除文档",
+      message: `确定删除文档 "${relPath}" 吗？此操作不可撤销。`,
+      confirmText: "删除",
+      danger: true,
+    });
+    if (!ok) return;
     const res = await api("/api/file/delete", {
       method: "POST",
       body: JSON.stringify({ path: relPath }),
     });
     if (res.error) {
-      alert(res.error);
+      showToast(res.error, "error");
       return;
     }
     if (state.currentPath === relPath) {
@@ -864,7 +959,13 @@
       );
       if (res.resolved) {
         openFile(res.resolved);
-      } else if (confirm(`文档 "${target}" 尚不存在，是否立即创建？`)) {
+      } else if (
+        await showDialog({
+          title: "创建关联文档",
+          message: `文档 "${target}" 尚不存在，是否立即创建？`,
+          confirmText: "创建",
+        })
+      ) {
         const created = await api("/api/file/create", {
           method: "POST",
           body: JSON.stringify({ path: `${target}.md` }),
