@@ -3,51 +3,25 @@ Local Markdown Knowledge Base - Desktop Entry Point (PyWebView + Flask)
 """
 from __future__ import annotations
 
-import socket
 import threading
-import time
-import urllib.request
+from pathlib import Path
 
 import webview
+from werkzeug.serving import make_server
 
 from backend import VaultManager, create_app
-
-
-def find_free_port() -> int:
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.bind(("127.0.0.1", 0))
-        return int(s.getsockname()[1])
-
-
-def wait_for_server(port: int, timeout: float = 5.0) -> None:
-    deadline = time.time() + timeout
-    url = f"http://127.0.0.1:{port}/api/state"
-    while time.time() < deadline:
-        try:
-            with urllib.request.urlopen(url, timeout=0.5) as resp:
-                if resp.status == 200:
-                    return
-        except Exception:
-            time.sleep(0.05)
 
 
 def main() -> None:
     vault = VaultManager()
     app = create_app(vault)
-    port = find_free_port()
 
-    server_thread = threading.Thread(
-        target=lambda: app.run(
-            host="127.0.0.1",
-            port=port,
-            debug=False,
-            use_reloader=False,
-            threaded=True,
-        ),
-        daemon=True,
-    )
+    # Bind immediately on an ephemeral localhost port (zero polling delay)
+    server = make_server("127.0.0.1", 0, app, threaded=True)
+    port = server.server_port
+
+    server_thread = threading.Thread(target=server.serve_forever, daemon=True)
     server_thread.start()
-    wait_for_server(port)
 
     window = webview.create_window(
         title="LocalKB · 本地 Markdown 知识库",
@@ -58,7 +32,10 @@ def main() -> None:
         text_select=True,
     )
     vault.window = window
-    webview.start(debug=False)
+
+    storage_dir = Path.home() / ".md-kb" / "webview-cache"
+    storage_dir.mkdir(parents=True, exist_ok=True)
+    webview.start(debug=False, storage_path=str(storage_dir))
 
 
 if __name__ == "__main__":

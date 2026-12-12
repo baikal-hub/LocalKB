@@ -79,6 +79,35 @@
       .replace(/"/g, "&quot;");
   }
 
+  let mermaidLoadPromise = null;
+  function ensureMermaidLoaded() {
+    if (window.mermaid) {
+      window.mermaid.initialize({
+        startOnLoad: false,
+        theme: state.theme === "dark" ? "dark" : "default",
+        securityLevel: "loose",
+      });
+      return Promise.resolve(window.mermaid);
+    }
+    if (!mermaidLoadPromise) {
+      mermaidLoadPromise = new Promise((resolve, reject) => {
+        const script = document.createElement("script");
+        script.src = "/static/vendor/mermaid.min.js";
+        script.onload = () => {
+          window.mermaid.initialize({
+            startOnLoad: false,
+            theme: state.theme === "dark" ? "dark" : "default",
+            securityLevel: "loose",
+          });
+          resolve(window.mermaid);
+        };
+        script.onerror = reject;
+        document.head.appendChild(script);
+      });
+    }
+    return mermaidLoadPromise;
+  }
+
   function applyTheme(theme) {
     state.theme = theme;
     localStorage.setItem("mdkb-theme", theme);
@@ -406,10 +435,11 @@
       }
     });
 
-    // Render Mermaid
-    if (mermaidNodes.length && window.mermaid) {
+    // Render Mermaid (lazy-loaded on first diagram)
+    if (mermaidNodes.length) {
       try {
-        await window.mermaid.run({ nodes: mermaidNodes });
+        const mermaid = await ensureMermaidLoaded();
+        await mermaid.run({ nodes: mermaidNodes });
       } catch (err) {
         console.warn("Mermaid render error:", err);
       }
