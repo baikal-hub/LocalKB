@@ -811,9 +811,9 @@ kbd {
   inset: 0;
   background: rgba(15, 17, 21, 0.55);
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: 80px;
+  padding: 16px;
   z-index: 200;
 }
 
