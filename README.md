@@ -55,13 +55,13 @@ pip install -r requirements.txt
 python app.py
 ```
 
-### 2. 打包为独立可执行程序（Windows）
+### 2. 打包为独立桌面程序（Windows）
 
 ```bash
-pyinstaller --noconfirm --onefile --windowed --name LocalKB --icon assets/icon.ico --add-data "templates;templates" --add-data "static;static" app.py
+pyinstaller --noconfirm --onedir --windowed --name LocalKB --icon assets/icon.ico --add-data "templates;templates" --add-data "static;static" --exclude-module PyQt5 --exclude-module PyQt6 --exclude-module PySide2 --exclude-module PySide6 --exclude-module tkinter --exclude-module cryptography --exclude-module bcrypt --exclude-module numpy --exclude-module PIL --exclude-module matplotlib --exclude-module pandas --exclude-module scipy app.py
 ```
 
-打包产物位于 `dist/LocalKB.exe`。
+打包产物位于 `dist/LocalKB/LocalKB.exe`。
 
 ## 开源协议
 
